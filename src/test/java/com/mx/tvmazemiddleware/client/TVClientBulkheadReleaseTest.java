@@ -4,25 +4,19 @@ package com.mx.tvmazemiddleware.client;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.mx.tvmazemiddleware.exception.TvMazeTimeoutException;
-import com.mx.tvmazemiddleware.exception.TvMazeUnavailableException;
 import io.github.resilience4j.bulkhead.BulkheadRegistry;
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.springboot3.bulkhead.autoconfigure.BulkheadAutoConfiguration;
 import io.github.resilience4j.springboot3.circuitbreaker.autoconfigure.CircuitBreakerAutoConfiguration;
 import io.github.resilience4j.springboot3.retry.autoconfigure.RetryAutoConfiguration;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -89,6 +83,7 @@ public class TVClientBulkheadReleaseTest {
 
     @Test
     void elPermisoSeLiberaTrasUnaFalla() throws Exception {
+
         wireMockServer.stubFor(get(urlEqualTo("/shows/1"))
                 .willReturn(aResponse()
                         .withStatus(200)
@@ -105,9 +100,14 @@ public class TVClientBulkheadReleaseTest {
             assertThatThrownBy(() -> primero.get(5, SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(TvMazeTimeoutException.class);
+
+
             assertThatThrownBy(() -> segundo.get(5, SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(TvMazeTimeoutException.class);
+
+            // ===== MUTACIÓN M2: añadir SOLO esta línea =====
+            //bulkheadRegistry.bulkhead("tvmaze").tryAcquirePermission();
 
             await().atMost(2, SECONDS).untilAsserted(() ->
                     assertThat(bulkheadRegistry.bulkhead("tvmaze").getMetrics().getAvailableConcurrentCalls())
